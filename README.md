@@ -6,7 +6,7 @@ Cada alerta fica registrado em histórico local com rotação mensal, visualiza�
 
 ## Como usar
 
-1. Baixe o `BotaoAlerta.exe` na página de **Releases** e abra em cada computador. Não precisa instalar.
+1. [Baixe o `BotaoAlerta.exe` da última versão](https://github.com/keliooz/alert-button/releases/latest/download/BotaoAlerta.exe) e abra em cada computador. Não precisa instalar. As notas de cada versão ficam na página de [Releases](https://github.com/keliooz/alert-button/releases).
 2. Na primeira vez, o Windows pergunta sobre o firewall. **Permita o acesso em redes privadas**, senão o computador não recebe os alertas.
 3. Deixe o aplicativo rodando. Fechar ou minimizar a janela só a esconde: ele continua em segundo plano, com um ícone perto do relógio (ou dentro da setinha `^` da barra de tarefas). **Clicar no ícone toca o alerta na hora**, sem abrir a janela.
 4. Clicando com o botão direito no ícone da bandeja aparecem: **Tocar alerta**, **Abrir**, **Modo flutuante**, **Histórico**, **Configurações**, **Verificar atualização** e **Sair**.
@@ -35,6 +35,11 @@ Para deixar o ícone sempre visível ao lado do ícone da internet, clique na se
   - **Iniciar junto com o Windows:** Grava ou remove a inicialização automática no Registro do usuário (`HKCU\...\Run`).
 - Pelo menu da bandeja, clique em **Verificar atualização** para baixar e aplicar automaticamente novas versões publicadas em **Releases**.
 
+### Atualizando da versão 1.1.0 ou anterior
+
+- **Atualize todos os computadores juntos.** A 1.2.0 mudou o protocolo de rede: versões antigas não recebem os alertas das novas, e vice-versa.
+- **A primeira troca é manual.** As versões antigas não têm **Verificar atualização**: saia do aplicativo pelo ícone da bandeja, substitua o `BotaoAlerta.exe` e abra de novo.
+
 **Requisitos:** Windows 10 (versão 1903 ou mais nova) ou Windows 11, que já trazem o .NET Framework 4.8.
 
 ## Histórico e Log
@@ -55,6 +60,7 @@ Não há servidor. O alerta é enviado por broadcast UDP (protocolo `BotaoAlerta
 
 - Os pacotes são criptografados com **AES-256-CBC** e autenticados com **HMAC-SHA256** + timestamp (`30s` anti-replay), com proteção anti-spam (`5s` por origem).
 - A senha do canal pode ser configurada na tela de **Configurações**, por arquivo `canal.key` ao lado do executável (salva localmente com **DPAPI**) ou injetada na compilação via `CANAL_SEGREDO`.
+- Sem uma senha própria, vale o canal padrão, que é público (está neste repositório): quem estiver na mesma rede pode forjar um alerta. Para evitar isso, use a mesma senha própria em todos os computadores.
 - Só alcança computadores na mesma sub-rede local e não há confirmação de entrega, não substituindo um sistema de emergência.
 
 ## Compilar e Testar
@@ -68,11 +74,14 @@ dotnet test BotaoAlerta.Tests\BotaoAlerta.Tests.csproj -c Release
 
 O executável fica em `bin/Release/net48/BotaoAlerta.exe`.
 
-A cada push, o GitHub Actions compila o projeto. Para publicar uma versão com o `.exe` em Releases:
+A cada push no `master` e em pull requests, o GitHub Actions compila o projeto. Para publicar uma versão com o `.exe` em Releases:
+
+1. Atualize `<Version>` no `BotaoAlerta.csproj` (ex.: `1.3.0`) e faça o commit. O atualizador compara esse número com o da release.
+2. Crie e envie a tag com o mesmo número:
 
 ```
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.3.0
+git push origin master v1.3.0
 ```
 
 ## Estrutura
