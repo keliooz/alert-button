@@ -2,51 +2,68 @@
 
 Aplicativo desktop para Windows com um único botão. Ao clicar em **ALERTA**, uma sirene toca em todos os computadores da mesma rede local que estiverem com o aplicativo aberto, inclusive no de quem clicou.
 
-Cada alerta fica registrado em um log, que pode ser baixado pela própria tela.
+Cada alerta fica registrado em histórico local com rotação mensal, visualização em tabela e exportação em CSV.
 
 ## Como usar
 
 1. Baixe o `BotaoAlerta.exe` na página de **Releases** e abra em cada computador. Não precisa instalar.
 2. Na primeira vez, o Windows pergunta sobre o firewall. **Permita o acesso em redes privadas**, senão o computador não recebe os alertas.
-3. Deixe o aplicativo rodando. Fechar ou minimizar a janela só a esconde: ele continua em segundo plano, com um ícone perto do relógio (ou dentro da setinha `^` da barra de tarefas). **Clicar no ícone toca o alerta na hora**, sem abrir a janela. Clicando com o botão direito aparecem **Tocar alerta**, **Abrir** e **Sair**. Para encerrar de verdade, escolha **Sair**; a partir daí o computador deixa de receber alertas.
+3. Deixe o aplicativo rodando. Fechar ou minimizar a janela só a esconde: ele continua em segundo plano, com um ícone perto do relógio (ou dentro da setinha `^` da barra de tarefas). **Clicar no ícone toca o alerta na hora**, sem abrir a janela.
+4. Clicando com o botão direito no ícone da bandeja aparecem: **Tocar alerta**, **Abrir**, **Modo flutuante**, **Histórico**, **Configurações**, **Verificar atualização** e **Sair**.
 
 Para deixar o ícone sempre visível ao lado do ícone da internet, clique na setinha `^` e arraste o ícone vermelho para a barra de tarefas.
 
-O controle de **Volume** ajusta só a sirene deste computador e fica salvo para a próxima vez. O volume geral do Windows continua valendo por cima dele.
+### Modo flutuante (sobreposto)
 
-Para abrir junto com o Windows, pressione `Win + R`, digite `shell:startup` e coloque um atalho do aplicativo na pasta que abrir.
+- Clique em **Flutuante** (na janela principal ou na bandeja) para exibir apenas o botão circular sempre no topo da tela.
+- Clique e arraste para mover pela tela sem disparar o alerta; dê um clique parado para tocar.
+- Passe o mouse sobre o botão para exibir a alça de redimensionamento (`72 px` a `260 px`) e o botão para voltar à janela normal.
+
+### Volume, modo mudo e aviso visual
+
+- O controle de **Volume** ajusta só a sirene deste computador e fica salvo em `config.json`.
+- Clique no ícone de **alto-falante** ao lado do slider para alternar entre **Mudo (`0%`)** e o volume anterior.
+- Quando estiver no **modo mudo**, ao receber um alerta o botão pisca na tela e, se o aplicativo estiver escondido na bandeja, um aviso visual vermelho próprio (`TopMost`) aparece no canto inferior direito mesmo com as notificações do Windows desativadas.
+
+### Configurações e atualização
+
+- Clique em **Config.** para ajustar:
+  - **Senha do canal / grupo:** Isola alertas por equipe usando criptografia e assinatura na rede (vazio usa o canal padrão).
+  - **Porta UDP:** Padrão `45800`.
+  - **Repetições da sirene:** De `1` a `10`.
+  - **Ao abrir o aplicativo:** Abrir janela normal, iniciar no modo flutuante ou minimizado na bandeja.
+  - **Iniciar junto com o Windows:** Grava ou remove a inicialização automática no Registro do usuário (`HKCU\...\Run`).
+- Pelo menu da bandeja, clique em **Verificar atualização** para baixar e aplicar automaticamente novas versões publicadas em **Releases**.
 
 **Requisitos:** Windows 10 (versão 1903 ou mais nova) ou Windows 11, que já trazem o .NET Framework 4.8.
 
-## Log
+## Histórico e Log
 
-Clique em **Baixar log** para salvar uma cópia em CSV, que abre no Excel.
+Clique em **Histórico** para visualizar os alertas diretamente no aplicativo, filtrar por período ou tipo (`Todos`, `Enviado`, `Recebido`) e clicar em **Exportar CSV** para salvar uma cópia compatível com o Excel.
 
-| DataHora | Tipo | Usuario | Computador |
-| --- | --- | --- | --- |
-| 2026-01-15 14:32:10 | Enviado | maria | RECEPCAO |
-| 2026-01-15 15:05:47 | Recebido | joao | ESTOQUE |
+| DataHora | Tipo | Usuario | Computador | IpOrigem |
+| --- | --- | --- | --- | --- |
+| 2026-01-15 14:32:10 | Enviado | maria | RECEPCAO | Local |
+| 2026-01-15 15:05:47 | Recebido | joao | ESTOQUE | 192.168.1.50 |
 
-- **Enviado**: o botão foi clicado neste computador.
-- **Recebido**: o alerta veio de outro computador.
+- Os logs são gravados mensalmente em `%LocalAppData%\BotaoAlerta\logs\log-yyyy-MM.csv` (mantendo leitura de logs legados em `log.csv`).
+- Todas as configurações ficam em `%LocalAppData%\BotaoAlerta\config.json`.
 
-Cada computador mantém o próprio log em `%LocalAppData%\BotaoAlerta\log.csv`. Alertas disparados enquanto o aplicativo estava fechado não aparecem no log daquele computador.
+## Como funciona e Segurança
 
-## Como funciona
+Não há servidor. O alerta é enviado por broadcast UDP (protocolo `BotaoAlerta/2`) na porta configurada (`45800` por padrão):
 
-Não há servidor. O alerta é enviado por broadcast UDP na porta `45800`, então:
+- Os pacotes são criptografados com **AES-256-CBC** e autenticados com **HMAC-SHA256** + timestamp (`30s` anti-replay), com proteção anti-spam (`5s` por origem).
+- A senha do canal pode ser configurada na tela de **Configurações**, por arquivo `canal.key` ao lado do executável (salva localmente com **DPAPI**) ou injetada na compilação via `CANAL_SEGREDO`.
+- Só alcança computadores na mesma sub-rede local e não há confirmação de entrega, não substituindo um sistema de emergência.
 
-- só alcança computadores na mesma rede local (mesma sub-rede);
-- algumas redes Wi-Fi, principalmente de visitantes, bloqueiam a comunicação entre dispositivos;
-- não há autenticação: use em uma rede confiável;
-- não há confirmação de recebimento, então não substitui um sistema de emergência.
-
-## Compilar
+## Compilar e Testar
 
 Abra o `BotaoAlerta.csproj` no Visual Studio 2022 ou mais novo, ou use o SDK do .NET:
 
 ```
 dotnet build -c Release
+dotnet test BotaoAlerta.Tests\BotaoAlerta.Tests.csproj -c Release
 ```
 
 O executável fica em `bin/Release/net48/BotaoAlerta.exe`.
@@ -62,11 +79,19 @@ git push origin v1.0.0
 
 | Arquivo | Função |
 | --- | --- |
-| `FormPrincipal.cs` | Tela, ícone na bandeja, volume e download do log |
-| `BotaoRedondo.cs` | Desenho do botão circular |
+| `FormPrincipal.cs` | Tela principal, bandeja, volume/mudo e coordenação geral |
+| `FormSobreposto.cs` | Botão flutuante arrastável e redimensionável |
+| `FormAvisoVisual.cs` | Aviso visual próprio em primeiro plano para o modo mudo |
+| `FormHistorico.cs` | Visualizador e exportação filtrada do histórico |
+| `FormConfiguracoes.cs` | Tela de configurações de canal, porta, sirene e inicialização |
+| `BotaoRedondo.cs` | Desenho do botão circular e destaque visual |
 | `Icones.cs` | Ícone da janela e da bandeja |
-| `Preferencias.cs` | Volume salvo entre uma abertura e outra |
-| `RedeAlerta.cs` | Envio e recebimento dos alertas na rede |
-| `SomAlerta.cs` | Geração e reprodução da sirene |
-| `RegistroLog.cs` | Gravação e exportação do log |
-| `Program.cs` | Inicialização; abrir de novo mostra a janela já em execução |
+| `ConfiguracaoApp.cs` | Modelo serializável das configurações |
+| `Preferencias.cs` | Persistência em `config.json`, DPAPI e inicialização no Windows |
+| `SegurancaRede.cs` | Criptografia AES-256, HMAC-SHA256 e proteção anti-replay |
+| `RedeAlerta.cs` | Envio, recebimento UDP e cooldown anti-spam |
+| `SomAlerta.cs` | Geração e reprodução da sirene em memória |
+| `RegistroLog.cs` | Gravação mensal, consulta filtrada e exportação CSV |
+| `Atualizador.cs` | Verificação e atualização automática via GitHub Releases |
+| `Program.cs` | Inicialização e controle de instância única |
+| `BotaoAlerta.Tests/` | Suíte de testes unitários com xUnit e FluentAssertions |

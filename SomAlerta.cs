@@ -12,7 +12,6 @@ namespace BotaoAlerta
     {
         private const int TaxaAmostragem = 44100;
         private const double DuracaoTom = 0.25;
-        private const int Repeticoes = 5;
         private static readonly double[] Tons = { 960, 720 }; // Hz
 
         private SoundPlayer _player;
@@ -20,8 +19,11 @@ namespace BotaoAlerta
         /// <summary>De 0 (mudo) a 100. Vale só para este aplicativo.</summary>
         public int Volume { get; set; } = 100;
 
+        /// <summary>Quantidade de repetições da sirene (1 a 10).</summary>
+        public int Repeticoes { get; set; } = 5;
+
         /// <summary>Toca sem travar a tela. Se já estiver tocando, recomeça.</summary>
-        public void Tocar() => Reproduzir(Repeticoes);
+        public void Tocar() => Reproduzir(Math.Max(1, Math.Min(10, Repeticoes)));
 
         /// <summary>Amostra curta, para ouvir o volume escolhido.</summary>
         public void Testar() => Reproduzir(1);

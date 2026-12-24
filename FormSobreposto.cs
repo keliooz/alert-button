@@ -36,6 +36,7 @@ namespace BotaoAlerta
         private bool _arrastando;
         private bool _foiArraste;
         private bool _redimensionando;
+        private Font _fonteBotao;
 
         public FormSobreposto(Action aoDispararAlerta, Action aoVoltarParaJanela, Action aoSair)
         {
@@ -119,6 +120,8 @@ namespace BotaoAlerta
             base.OnShown(e);
             AjustarParaTelaVisivel();
         }
+
+        public void PiscarAlerta() => _botaoAlerta.PiscarAlerta();
 
         private ContextMenuStrip CriarMenuContexto()
         {
@@ -243,9 +246,10 @@ namespace BotaoAlerta
             _botaoAlerta.Bounds = new Rectangle(0, 0, tamanho, tamanho);
 
             float tamanhoFonte = Math.Max(8.5f, tamanho * 0.12f);
-            Font fonteAnterior = _botaoAlerta.Font;
-            _botaoAlerta.Font = new Font("Segoe UI", tamanhoFonte, FontStyle.Bold);
-            fonteAnterior?.Dispose();
+            Font novaFonte = new Font("Segoe UI", tamanhoFonte, FontStyle.Bold);
+            _botaoAlerta.Font = novaFonte;
+            _fonteBotao?.Dispose();
+            _fonteBotao = novaFonte;
 
             _botaoRestaurar.Location = new Point(tamanho - TamanhoAlca, 0);
             _alcaRedimensionar.Location = new Point(tamanho - TamanhoAlca, tamanho - TamanhoAlca);
@@ -308,6 +312,7 @@ namespace BotaoAlerta
         {
             if (disposing)
             {
+                _fonteBotao?.Dispose();
                 _temporizadorHover.Dispose();
                 _dicas.Dispose();
                 ContextMenuStrip?.Dispose();

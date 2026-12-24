@@ -15,7 +15,7 @@ namespace BotaoAlerta
     /// </summary>
     internal sealed class RedeAlerta : IDisposable
     {
-        public const int Porta = 45800;
+        public const int PortaPadrao = 45800;
 
         private const int Tentativas = 3; // UDP pode perder pacotes; repetidos são ignorados pelo id
         private const int CooldownSegundos = 5;
@@ -23,21 +23,36 @@ namespace BotaoAlerta
         private readonly object _trava = new object();
         private readonly Queue<string> _idsVistos = new Queue<string>();
         private readonly Dictionary<string, DateTime> _ultimosAlertasPorOrigem = new Dictionary<string, DateTime>();
-        private readonly SegurancaRede _seguranca = new SegurancaRede();
+        private SegurancaRede _seguranca = new SegurancaRede();
         private Socket _receptor;
         private volatile bool _encerrado;
 
-        /// <summary>Usuário e computador de quem alertou. Chamado fora da thread da tela.</summary>
-        public event Action<string, string> AlertaRecebido;
+        public int Porta { get; private set; } = PortaPadrao;
+
+        /// <summary>Usuário, computador e IP de quem alertou. Chamado fora da thread da tela.</summary>
+        public event Action<string, string, string> AlertaRecebido;
 
         /// <summary>Começa a escutar. Lança SocketException se a porta não puder ser aberta.</summary>
-        public void Iniciar()
+        public void Iniciar(int porta = PortaPadrao)
         {
-            _receptor = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            _receptor.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            _receptor.Bind(new IPEndPoint(IPAddress.Any, Porta));
+            _encerrado = false;
+            Porta = porta;
+            _seguranca = new SegurancaRede();
 
-            new Thread(Escutar) { IsBackground = true, Name = "Receptor de alertas" }.Start();
+            Socket receptor = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            receptor.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            receptor.Bind(new IPEndPoint(IPAddress.Any, Porta));
+            _receptor = receptor;
+
+            new Thread(() => Escutar(receptor)) { IsBackground = true, Name = "Receptor de alertas" }.Start();
+        }
+
+        public void Reiniciar(int novaPorta)
+        {
+            _encerrado = true;
+            _receptor?.Close();
+            _receptor = null;
+            Iniciar(novaPorta);
         }
 
         /// <summary>Envia o alerta. Retorna false se não houver rede disponível.</summary>
@@ -60,7 +75,7 @@ namespace BotaoAlerta
             return enviado;
         }
 
-        private static bool Transmitir(byte[] dados, IPAddress destino)
+        private bool Transmitir(byte[] dados, IPAddress destino)
         {
             try
             {
@@ -77,15 +92,15 @@ namespace BotaoAlerta
             }
         }
 
-        private void Escutar()
+        private void Escutar(Socket receptor)
         {
             byte[] buffer = new byte[4096];
-            while (!_encerrado)
+            while (!_encerrado && ReferenceEquals(_receptor, receptor))
             {
                 try
                 {
                     EndPoint origem = new IPEndPoint(IPAddress.Any, 0);
-                    int tamanho = _receptor.ReceiveFrom(buffer, ref origem);
+                    int tamanho = receptor.ReceiveFrom(buffer, ref origem);
                     byte[] pacote = new byte[tamanho];
                     Buffer.BlockCopy(buffer, 0, pacote, 0, tamanho);
                     string ipOrigem = (origem as IPEndPoint)?.Address.ToString() ?? string.Empty;
@@ -97,20 +112,20 @@ namespace BotaoAlerta
                 }
                 catch (SocketException)
                 {
-                    // Pacote inválido ou rede instável: continua escutando.
-                    if (!_encerrado) Thread.Sleep(200);
+                    if (_encerrado || !ReferenceEquals(_receptor, receptor)) return;
+                    Thread.Sleep(200);
                 }
             }
         }
 
-        private void Processar(byte[] pacote, string ipOrigem)
+        internal void Processar(byte[] pacote, string ipOrigem)
         {
             if (!_seguranca.TentarDesempacotar(pacote, out string id, out string usuario, out string computador))
                 return;
 
             if (JaVisto(id) || EmCooldown(ipOrigem, computador)) return;
 
-            AlertaRecebido?.Invoke(usuario, computador);
+            AlertaRecebido?.Invoke(usuario, computador, ipOrigem);
         }
 
         private bool EmCooldown(string ipOrigem, string computador)

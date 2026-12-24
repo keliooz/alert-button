@@ -12,6 +12,9 @@ namespace BotaoAlerta
     {
         private bool _sobre;
         private bool _pressionado;
+        private bool _destaqueAlerta;
+        private Timer _timerPiscar;
+        private int _ciclosRestantes;
 
         public BotaoRedondo()
         {
@@ -56,9 +59,10 @@ namespace BotaoAlerta
                 g.FillEllipse(pincel, anel);
 
             var miolo = RectangleF.Inflate(anel, -Width / 16f, -Height / 16f);
+            Color corPadrao = _destaqueAlerta ? Color.FromArgb(255, 115, 115) : BackColor;
             var cor = _pressionado ? Color.FromArgb(160, 18, 18)
                     : _sobre ? Color.FromArgb(226, 52, 52)
-                    : BackColor;
+                    : corPadrao;
             using (var pincel = new SolidBrush(cor))
                 g.FillEllipse(pincel, miolo);
 
@@ -70,6 +74,41 @@ namespace BotaoAlerta
 
             TextRenderer.DrawText(g, Text, Font, ClientRectangle, ForeColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        public void PiscarAlerta()
+        {
+            if (_timerPiscar is null)
+            {
+                _timerPiscar = new Timer { Interval = 250 };
+                _timerPiscar.Tick += AoPiscar;
+            }
+
+            _ciclosRestantes = 10;
+            _destaqueAlerta = true;
+            Invalidate();
+            _timerPiscar.Start();
+        }
+
+        private void AoPiscar(object sender, EventArgs e)
+        {
+            _ciclosRestantes--;
+            if (_ciclosRestantes <= 0)
+            {
+                _timerPiscar.Stop();
+                _destaqueAlerta = false;
+                Invalidate();
+                return;
+            }
+
+            _destaqueAlerta = !_destaqueAlerta;
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _timerPiscar?.Dispose();
+            base.Dispose(disposing);
         }
     }
 }

@@ -16,20 +16,15 @@ namespace BotaoAlerta
         private const int JanelaSegundos = 30;
         private const string CanalPadrao = "BotaoAlerta-Canal-Padrao-2026";
 
-        private static readonly byte[] EntropiaDpapi = Encoding.UTF8.GetBytes("BotaoAlerta.Canal.v1");
-
-        private static readonly string PastaLocal = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "BotaoAlerta");
-
-        private static readonly string ArquivoCanalProtegido = Path.Combine(PastaLocal, "canal.dat");
-
         private readonly byte[] _chaveAes;
         private readonly byte[] _chaveHmac;
 
-        public SegurancaRede()
+        public SegurancaRede() : this(ObterSegredoCanal())
         {
-            string segredo = ObterSegredoCanal();
+        }
+
+        internal SegurancaRede(string segredo)
+        {
             using (SHA256 sha = SHA256.Create())
             {
                 _chaveAes = sha.ComputeHash(Encoding.UTF8.GetBytes("AES:" + segredo));
@@ -39,7 +34,11 @@ namespace BotaoAlerta
 
         public byte[] Empacotar(string id, string usuario, string computador)
         {
-            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            return EmpacotarComTimestamp(id, usuario, computador, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        }
+
+        internal byte[] EmpacotarComTimestamp(string id, string usuario, string computador, long timestamp)
+        {
             string conteudo = string.Join("\n", id, timestamp.ToString(), usuario, computador);
             byte[] dadosCifrados = Cifrar(Encoding.UTF8.GetBytes(conteudo));
             string payloadBase64 = Convert.ToBase64String(dadosCifrados);
@@ -158,16 +157,16 @@ namespace BotaoAlerta
 
         private static string ObterSegredoCanal()
         {
+            string canalSalvo = Preferencias.LerCanalSegredo();
+            if (!string.IsNullOrEmpty(canalSalvo)) return canalSalvo;
+
             string arquivoExterno = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "canal.key");
             string canalArquivo = LerArquivoCanal(arquivoExterno);
             if (!string.IsNullOrEmpty(canalArquivo))
             {
-                SalvarCanalProtegido(canalArquivo);
+                Preferencias.SalvarCanalSegredo(canalArquivo);
                 return canalArquivo;
             }
-
-            string canalProtegido = LerCanalProtegido();
-            if (!string.IsNullOrEmpty(canalProtegido)) return canalProtegido;
 
             return LerCanalEmbutido();
         }
@@ -180,39 +179,6 @@ namespace BotaoAlerta
                 return File.ReadAllText(caminho, Encoding.UTF8).Trim();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                return null;
-            }
-        }
-
-        private static void SalvarCanalProtegido(string segredo)
-        {
-            try
-            {
-                Directory.CreateDirectory(PastaLocal);
-                byte[] plano = Encoding.UTF8.GetBytes(segredo);
-                byte[] protegido = ProtectedData.Protect(plano, EntropiaDpapi, DataProtectionScope.CurrentUser);
-                File.WriteAllBytes(ArquivoCanalProtegido, protegido);
-            }
-            catch (Exception ex) when (
-                ex is IOException || ex is UnauthorizedAccessException || ex is CryptographicException)
-            {
-                // Mantém em memória durante esta execução.
-            }
-        }
-
-        private static string LerCanalProtegido()
-        {
-            try
-            {
-                if (!File.Exists(ArquivoCanalProtegido)) return null;
-
-                byte[] protegido = File.ReadAllBytes(ArquivoCanalProtegido);
-                byte[] plano = ProtectedData.Unprotect(protegido, EntropiaDpapi, DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(plano).Trim();
-            }
-            catch (Exception ex) when (
-                ex is IOException || ex is UnauthorizedAccessException || ex is CryptographicException)
             {
                 return null;
             }

@@ -12,13 +12,19 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <CanalSegredo Condition="'$(CanalSegredo)' == ''">$(CANAL_SEGREDO)</CanalSegredo>
     <CanalSegredo Condition="'$(CanalSegredo)' == ''">BotaoAlerta-Canal-Padrao-2026</CanalSegredo>
+    <DefaultItemExcludes>$(DefaultItemExcludes);BotaoAlerta.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Security" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>CanalSegredo</_Parameter1>
       <_Parameter2>$(CanalSegredo)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>BotaoAlerta.Tests</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
 
